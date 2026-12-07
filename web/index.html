@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quiz — подготовка к экзаменам</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-texture" aria-hidden="true"></div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="brand-mark"><span>Q</span></div>
+          <div class="brand-name">
+            <strong>Quiz</strong>
+            <small>подготовка</small>
+          </div>
+        </div>
+        <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-expanded="false" aria-controls="sidebarPanels">Меню</button>
+      </div>
+
+      <div class="sidebar-panels" id="sidebarPanels">
+        <div class="side-block">
+          <div class="side-label">Меню</div>
+          <nav class="nav">
+            <button class="nav-btn active" data-nav="home">Главная</button>
+            <button class="nav-btn" data-nav="practice">Тренировка</button>
+            <button class="nav-btn" data-nav="results">Итоги</button>
+          </nav>
+        </div>
+
+        <div class="side-block">
+          <div class="side-label">Статистика</div>
+          <div class="stats-card">
+            <div class="stat"><span class="stat-k">Дисциплина</span><span class="stat-v" id="statDiscipline">не выбрана</span></div>
+            <div class="stat"><span class="stat-k">Режим</span><span class="stat-v" id="statMode">—</span></div>
+            <div class="stat"><span class="stat-k">Отвечено</span><span class="stat-v" id="statAnswered">0</span></div>
+            <div class="stat"><span class="stat-k">Средняя оценка</span><span class="stat-v" id="statAvg">—</span></div>
+          </div>
+        </div>
+
+        <div class="side-block ai-block">
+          <div class="side-label">ИИ-проверка</div>
+          <div class="stats-card ai-card">
+            <div class="stat"><span class="stat-k">Статус</span><span class="stat-v" id="aiStatus">проверка...</span></div>
+            <div class="ai-help">Ответы проверяются онлайн через API (см. README).</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="hero">
+        <div class="eyebrow">Botanical study room</div>
+        <h1 id="pageTitle">Подготовка к экзаменам</h1>
+        <p id="pageSubtitle" class="subtitle">Выберите дисциплину и режим. Всё разложено по карточкам — спокойно, понятно, по одному шагу.</p>
+        <div class="lace-line" aria-hidden="true"></div>
+      </header>
+
+      <section id="screen-home" class="screen active">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-index">I. Дисциплина</div>
+              <h2>Выберите предмет</h2>
+              <p>Набор билетов и тестов для подготовки</p>
+            </div>
+            <div id="disciplineList" class="discipline-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-index">II. Режим</div>
+              <h2>Как тренируемся?</h2>
+              <p>Можно решать билеты письменно или пройти тест</p>
+            </div>
+
+            <div class="mode-list">
+              <label class="mode-card">
+                <input type="radio" name="mode" value="all" checked>
+                <div class="mode-body">
+                  <div class="mode-title">Все билеты</div>
+                  <div class="mode-desc">Случайный билет из всей дисциплины. Вы отвечаете письменно, ИИ проверяет ответ онлайн по критериям.</div>
+                </div>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="mode" value="repeat">
+                <div class="mode-body">
+                  <div class="mode-title">Повторение билетов</div>
+                  <div class="mode-desc">Бесконечная тренировка: после каждого билета можно сразу перейти к следующему случайному.</div>
+                </div>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="mode" value="test">
+                <div class="mode-body">
+                  <div class="mode-title">Тест по дисциплине</div>
+                  <div class="mode-desc" id="testModeDesc">60 вопросов с 4 вариантами ответов. Правильный ответ показывается сразу. Без оценки.</div>
+                </div>
+              </label>
+            </div>
+
+            <button id="startBtn" class="primary-btn">Начать</button>
+            <p class="hint">В режиме билетов отвечайте развернуто и добавляйте пример. Проверка выполняется онлайн-ИИ.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-practice" class="screen">
+        <div class="practice-top">
+          <div class="pill" id="practiceBadge">Билет № —</div>
+          <div class="muted" id="practiceProgress"></div>
+          <button class="ghost-btn" id="backHomeFromPractice">В меню</button>
+        </div>
+
+        <div class="panel panel-wide">
+          <div class="panel-head compact">
+            <div class="panel-index">Теоретические вопросы</div>
+            <h2 id="practiceTitle">Билет</h2>
+            <p>Напишите развернутый ответ с небольшим примером для каждого вопроса.</p>
+          </div>
+          <div id="ticketQuestions" class="stack"></div>
+          <div id="ticketPractical" class="stack"></div>
+
+          <div class="actions-row">
+            <button id="checkTicketBtn" class="primary-btn">Проверить ответ (ИИ онлайн)</button>
+            <button id="skipTicketBtn" class="ghost-btn">Пропустить билет</button>
+          </div>
+
+          <div id="ticketResult" class="result-wrap"></div>
+        </div>
+      </section>
+
+      <section id="screen-test" class="screen">
+        <div class="practice-top">
+          <div class="pill" id="testBadge">Вопрос 1</div>
+          <div class="muted" id="testProgress"></div>
+          <button class="ghost-btn" id="backHomeFromTest">В меню</button>
+        </div>
+
+        <div class="panel panel-wide">
+          <div class="panel-head compact">
+            <div class="panel-index">Тест по теории</div>
+            <h2 id="testQuestion">Вопрос</h2>
+            <p>Нажмите на вариант ответа. После выбора сразу покажется правильный ответ.</p>
+          </div>
+          <div id="testOptions" class="options"></div>
+          <div id="testFeedback" class="result-wrap"></div>
+          <div class="actions-row">
+            <button id="nextTestBtn" class="primary-btn" disabled>Следующий вопрос</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-results" class="screen">
+        <div class="panel panel-wide">
+          <div class="panel-head">
+            <div class="panel-index">Итоги сессии</div>
+            <h2>Результат тренировки</h2>
+            <p id="resultsSubtitle">Когда вы начнёте отвечать, здесь появится статистика.</p>
+          </div>
+          <div class="summary-cards">
+            <div class="summary-card"><div class="summary-num" id="sumAnswered">0</div><div class="summary-label">Отвечено</div></div>
+            <div class="summary-card"><div class="summary-num" id="sumCorrect">0</div><div class="summary-label">Зачтено / верно</div></div>
+            <div class="summary-card"><div class="summary-num" id="sumAvg">—</div><div class="summary-label">Средняя оценка</div></div>
+          </div>
+          <div class="history-panel">
+            <div class="history-title">История</div>
+            <div id="historyList" class="history-list empty">Пока нет ответов.</div>
+          </div>
+          <div class="actions-row">
+            <button id="restartBtn" class="primary-btn">Новая тренировка</button>
+            <button id="resultsHomeBtn" class="ghost-btn">В меню</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <canvas id="confettiCanvas" class="confetti-canvas"></canvas>
+  <script>
+    window.QUIZ_CONFIG = {
+      aiApiUrl: '/api/check-ticket',
+      aiHealthUrl: '/api/health'
+    };
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
