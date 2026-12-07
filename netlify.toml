@@ -1,0 +1,5 @@
+# Static site (plain HTML/CSS/JS) — no build step required.
+# The site files live in the `web/` folder and are published as-is.
+[build]
+  publish = "web"
+  command = ""
