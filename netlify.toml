@@ -3,3 +3,14 @@
 [build]
   publish = "web"
   command = ""
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/check-ticket"
+  to = "/.netlify/functions/check-ticket"
+  status = 200
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200
