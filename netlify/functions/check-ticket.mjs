@@ -5,8 +5,26 @@ const headers = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 
-function json(statusCode, obj) {
-  return { statusCode, headers, body: JSON.stringify(obj) };
+function json(status, obj) {
+  return new Response(JSON.stringify(obj), { status, headers });
+}
+
+// Uses the project's own key (QUIZ_AI_API_KEY) when it is set; otherwise falls back
+// to Netlify AI Gateway, which injects OPENAI_API_KEY / OPENAI_BASE_URL at runtime.
+function resolveAiConfig() {
+  const ownKey = (process.env.QUIZ_AI_API_KEY || '').trim();
+  if (ownKey) {
+    return {
+      apiKey: ownKey,
+      baseUrl: (process.env.QUIZ_AI_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/$/, ''),
+      provider: 'custom',
+    };
+  }
+  return {
+    apiKey: (process.env.OPENAI_API_KEY || '').trim(),
+    baseUrl: (process.env.OPENAI_BASE_URL || '').trim().replace(/\/$/, ''),
+    provider: 'netlify-ai-gateway',
+  };
 }
 
 function extractJsonObject(text) {
@@ -66,9 +84,8 @@ function normalizeResult(result, questions, practicalPresent, practicalTask = ''
 }
 
 async function callAiCheck(payload) {
-  const apiKey = (process.env.QUIZ_AI_API_KEY || '').trim();
-  if (!apiKey) throw new Error('ИИ не настроен на сервере: добавьте переменную окружения QUIZ_AI_API_KEY в Netlify.');
-  const baseUrl = (process.env.QUIZ_AI_BASE_URL || 'https://api.openai.com/v1').trim().replace(/\/$/, '');
+  const { apiKey, baseUrl } = resolveAiConfig();
+  if (!apiKey || !baseUrl) throw new Error('ИИ не настроен на сервере: добавьте переменную окружения QUIZ_AI_API_KEY в Netlify.');
   const model = (process.env.QUIZ_AI_MODEL || 'gpt-4.1-mini').trim();
 
   const discipline = payload?.discipline || '';
@@ -126,16 +143,53 @@ async function callAiCheck(payload) {
   return normalizeResult(result, questions, hasPractical, practicalTask);
 }
 
-exports.handler = async (event) => {
-  if (event.httpMethod === 'OPTIONS') {
-    return { statusCode: 204, headers, body: '' };
+// Demo grading used ONLY when QUIZ_AI_API_KEY is not set and the AI Gateway call fails.
+// Simple heuristic (answer length + presence of an example); replaced by real AI
+// grading as soon as QUIZ_AI_API_KEY is configured.
+function demoCheck(payload, reason) {
+  const questions = Array.isArray(payload?.questions) ? payload.questions.map(q => String(q)) : [];
+  const answers = Array.isArray(payload?.answers) ? payload.answers : [];
+  const practicalTask = String(payload?.practical || '').trim();
+  const practicalAnswer = String(payload?.practicalAnswer || '').trim();
+  const hasExample = (t) => /пример|например|к примеру|допустим|скажем|example/i.test(t);
+  const theory = questions.map((q, i) => {
+    const a = answers[i];
+    const text = ((a && typeof a === 'object') ? String(a.answer || '') : String(a || '')).trim();
+    const longEnough = text.length >= 150;
+    const example = hasExample(text);
+    const passed = longEnough && example;
+    return {
+      passed,
+      feedback: passed ? 'Ответ развернутый и содержит пример (демо-проверка).' : 'Ответ неполный (демо-проверка).',
+      suggestion: passed ? '' : [!longEnough && 'раскройте ответ подробнее', !example && 'добавьте пример'].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + '.',
+    };
+  });
+  const practical = practicalTask
+    ? { passed: practicalAnswer.length >= 30, feedback: practicalAnswer.length >= 30 ? 'Решение приведено (демо-проверка).' : 'Решение отсутствует или слишком короткое (демо-проверка).', suggestion: practicalAnswer.length >= 30 ? '' : 'Приведите полное решение.' }
+    : null;
+  const result = normalizeResult({ theory_results: theory, practical_result: practical }, questions, Boolean(practicalTask), practicalTask);
+  result.grade_text = `[Демо-режим: онлайн-ИИ недоступен, проверка по упрощённым правилам] ${result.grade_text}`;
+  result.demo = true;
+  console.warn('check-ticket: AI unavailable, used demo grading:', reason);
+  return result;
+}
+
+export default async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers });
   }
-  if (event.httpMethod !== 'POST') {
+  if (req.method !== 'POST') {
     return json(405, { ok: false, error: 'Method not allowed' });
   }
   try {
-    const payload = JSON.parse(event.body || '{}');
-    const result = await callAiCheck(payload);
+    const payload = JSON.parse((await req.text()) || '{}');
+    let result;
+    try {
+      result = await callAiCheck(payload);
+    } catch (aiError) {
+      if ((process.env.QUIZ_AI_API_KEY || '').trim()) throw aiError;
+      result = demoCheck(payload, String(aiError?.message || aiError));
+    }
     return json(200, { ok: true, result });
   } catch (e) {
     return json(500, { ok: false, error: String(e?.message || e) });
